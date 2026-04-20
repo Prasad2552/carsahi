@@ -1,7 +1,7 @@
 "use client";
 
 export default function CarCard({ item, onCompareToggle, inCompare }) {
-  const { car, score, rank, reasons, tradeoffs, priceFit, personalSummary } = item;
+  const { car, score, rank, reasons, tradeoffs, priceFit, personalSummary, finalVerdict } = item;
   const isEV = car.fuelTypes.includes("Electric");
   const isDark = rank === 1;
 
@@ -143,6 +143,27 @@ export default function CarCard({ item, onCompareToggle, inCompare }) {
           </ul>
         </div>
       </div>
+
+      {/* ── Final Verdict strip ── */}
+      {finalVerdict && (
+        <div className={`mx-7 md:mx-10 mb-5 rounded-2xl px-5 py-4 flex items-start gap-3 ${
+          isDark
+            ? "bg-[var(--bg)]/[0.06] border border-[var(--bg)]/10"
+            : "bg-ink-900/[0.03] border border-ink-900/8"
+        }`}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className={`shrink-0 mt-[2px] ${isDark ? "text-[var(--bg)]/50" : "text-ink-400"}`}>
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <div>
+            <span className={`text-[10.5px] uppercase tracking-[0.14em] font-mono block mb-0.5 ${isDark ? "text-[var(--bg)]/40" : "text-ink-400"}`}>
+              Final verdict
+            </span>
+            <span className={`text-[13.5px] leading-relaxed ${isDark ? "text-[var(--bg)]/85" : "text-ink-700"}`}>
+              {finalVerdict}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* ── Footer: tags · deal CTA · compare ── */}
       <div className={`px-7 md:px-10 py-5 flex flex-wrap items-center justify-between gap-3 border-t ${

@@ -275,10 +275,20 @@ const buildTradeoffs = (car, input, scores) => {
   return trade.slice(0, 4);
 };
 
+/* ---------- segment detection ---------- */
+const getSegment = (budget) => {
+  const max = budget[1];
+  if (max >= 50) return "luxury";
+  if (max >= 30) return "premium";
+  if (max >= 15) return "mid";
+  return "budget";
+};
+
 /* ---------- personalised one-line summary per result ---------- */
 const buildPersonalSummary = (car, input) => {
   const isEV = car.fuelTypes.includes("Electric");
   const budget = `₹${input.budget[0]}–${input.budget[1]}L`;
+  const segment = getSegment(input.budget);
 
   const usageMap = {
     city: "city commuting",
@@ -294,6 +304,24 @@ const buildPersonalSummary = (car, input) => {
   const usage = usageMap[input.usage] || "daily use";
   const roads = roadMap[input.roads] || "Indian roads";
   const topPriority = input.priorities?.[0];
+
+  // Premium/luxury buyers get a different tone
+  if (segment === "luxury") {
+    const hook = `At the ${budget} level, ${car.name} delivers ${car.enginePower} PS of refined performance with a cabin that matches the expectation.`;
+    let detail = "";
+    if (topPriority === "comfort") detail = " Ride refinement and cabin insulation are what define this car.";
+    else if (topPriority === "performance") detail = ` ${car.enginePower} PS with an effortless automatic — built for those who drive to enjoy it.`;
+    else if (topPriority === "safety") detail = ` Its 5-star NCAP rating brings peace of mind at every speed.`;
+    else if (topPriority === "features") detail = " Segment-leading technology and a premium user experience come standard.";
+    return hook + detail;
+  }
+  if (segment === "premium") {
+    const hook = `For buyers stepping into the premium bracket, ${car.name} balances refinement, capability and prestige within your ${budget} budget.`;
+    let detail = "";
+    if (car.tags.includes("performance")) detail = ` ${car.enginePower} PS gives it a confident, unhurried character on open roads.`;
+    else if (car.tags.includes("comfort")) detail = " Ride quality and cabin finish are what justify the price jump.";
+    return hook + detail;
+  }
 
   const hook = isEV
     ? `For ${usage} with near-zero running cost, ${car.name}'s ${car.mileage}km certified range covers your daily needs.`
@@ -323,6 +351,54 @@ const buildPersonalSummary = (car, input) => {
   }
 
   return hook + detail;
+};
+
+/* ---------- one-line final verdict ---------- */
+const buildFinalVerdict = (car, input, scores) => {
+  const isEV = car.fuelTypes.includes("Electric");
+  const segment = getSegment(input.budget);
+
+  // Lead clause — primary strength for this user
+  let lead;
+  if (segment === "luxury" || segment === "premium") {
+    lead = "A premium ownership experience";
+  } else if (scores.budget >= 0.9 && input.priorities?.includes("mileage")) {
+    lead = "Best-value, lowest-running-cost choice in your budget";
+  } else if (car.safetyRating >= 5 && input.priorities?.includes("safety")) {
+    lead = "The safest pick in your shortlist";
+  } else if (input.usage === "city" && car.tags.includes("city")) {
+    lead = "Optimised for the city-heavy driving you described";
+  } else if (input.usage === "highway" && car.tags.includes("highway")) {
+    lead = "Built for the long-highway runs you have in mind";
+  } else if (input.roads === "bad" && car.groundClearance >= 195) {
+    lead = "Handles rough Indian roads better than most rivals";
+  } else if (car.tags.includes("performance") && input.priorities?.includes("performance")) {
+    lead = "Strongest performer in its class for your use case";
+  } else {
+    lead = "A strong all-round match for your requirements";
+  }
+
+  // Caveat clause — most relevant trade-off for this user
+  let caveat;
+  if (input.roads === "bad" && car.groundClearance < 175) {
+    caveat = "but the low clearance needs careful handling on rough roads.";
+  } else if (isEV && input.usage === "highway") {
+    caveat = "just plan charging stops on longer highway runs.";
+  } else if (scores.transmission === 0.5) {
+    caveat = "the AMT isn't as smooth as a true automatic in heavy traffic.";
+  } else if (!isEV && car.fuelTypes.length === 1 && car.fuelTypes[0] === "Diesel") {
+    caveat = "diesel-only — running cost benefits are best realised on highways.";
+  } else if (car.safetyRating < 3) {
+    caveat = "crash-test safety is below class average — something to weigh up.";
+  } else if (segment !== "budget" && car.brand === "MG") {
+    caveat = "factor in MG's developing service network for long-term peace of mind.";
+  } else if ((segment === "luxury" || segment === "premium") && car.groundClearance < 155) {
+    caveat = "exercise caution over speedbreakers and flooded city roads.";
+  } else {
+    caveat = "minimal compromises for your specific situation.";
+  }
+
+  return `${lead} — ${caveat}`;
 };
 
 /* ---------- main entry point ---------- */
@@ -371,6 +447,18 @@ export function recommendCars(input) {
     };
   });
 
+  const segment = getSegment(input.budget);
+
+  // For premium/luxury buyers apply a segment-awareness bonus to comfort/features scoring
+  if (segment === "premium" || segment === "luxury") {
+    scored.forEach((s) => {
+      const hasPremiumTag = s.car.tags.includes("luxury") || s.car.tags.includes("premium");
+      if (hasPremiumTag) {
+        s.score = Math.min(s.score * 1.06, 1); // up to 6% lift for on-segment cars
+      }
+    });
+  }
+
   const top = scored
     .filter((s) => s.score > 0.35)
     .sort((a, b) => b.score - a.score)
@@ -383,6 +471,7 @@ export function recommendCars(input) {
       tradeoffs: buildTradeoffs(item.car, input, item.subscores),
       priceFit: item.subscores.budget >= 0.9 ? "perfect" : item.subscores.budget >= 0.7 ? "good" : "stretch",
       personalSummary: buildPersonalSummary(item.car, input),
+      finalVerdict: buildFinalVerdict(item.car, input, item.subscores),
     }));
 
   return top;
