@@ -12,7 +12,7 @@
 //   bodyType:       'hatchback' | 'sedan' | 'suv' | 'mpv' | 'any'
 //
 // Output:
-//   [{ car, score, reasons[], tradeoffs[], priceFit, tags[] }, ...]  top-3
+//   [{ car, score, rank, reasons[], tradeoffs[], priceFit, personalSummary }, ...]  top-3
 
 import { cars } from "@/data/cars";
 
@@ -48,7 +48,7 @@ const matchTransmission = (car, transmission) => {
   if (transmission === "any") return 1;
   const t = car.transmissions.map((x) => x.toLowerCase());
   if (transmission === "manual") return t.includes("manual") ? 1 : 0.1;
-  // automatic — accept true auto, DCT, CVT, e-CVT, DSG, iVT. AMT is last resort.
+  // automatic — accept true auto, DCT, CVT, e-CVT, DSG, iVT, AMT. AMT is last resort.
   const hasTrueAuto = t.some((x) =>
     ["automatic", "dct", "cvt", "e-cvt", "dsg", "ivt", "e-hev"].includes(x)
   );
@@ -189,7 +189,11 @@ const buildReasons = (car, input, scores) => {
 
   // priorities
   if (input.priorities?.includes("mileage") && car.mileage >= 20)
-    reasons.push(`Excellent ${car.mileage} km/l keeps running costs low.`);
+    reasons.push(
+      car.fuelTypes.includes("Electric")
+        ? `${car.mileage}km certified range keeps running costs at near-zero.`
+        : `Excellent ${car.mileage} km/l keeps running costs low.`
+    );
   if (input.priorities?.includes("performance") && car.enginePower >= 140)
     reasons.push(`${car.enginePower} hp gives it genuine highway muscle.`);
   if (input.priorities?.includes("safety") && car.safetyRating >= 5)
@@ -254,7 +258,11 @@ const buildTradeoffs = (car, input, scores) => {
 
   // mileage concern
   if (input.priorities?.includes("mileage") && car.mileage < 17)
-    trade.push(`Real-world mileage (${car.mileage} km/l) is modest — a concern if fuel bills matter.`);
+    trade.push(
+      car.fuelTypes.includes("Electric")
+        ? `Certified range of ${car.mileage}km may require planning on longer trips.`
+        : `Real-world mileage (${car.mileage} km/l) is modest — a concern if fuel bills matter.`
+    );
 
   // one authentic weakness from the car
   if (car.weaknesses?.length) {
@@ -265,6 +273,56 @@ const buildTradeoffs = (car, input, scores) => {
   }
 
   return trade.slice(0, 4);
+};
+
+/* ---------- personalised one-line summary per result ---------- */
+const buildPersonalSummary = (car, input) => {
+  const isEV = car.fuelTypes.includes("Electric");
+  const budget = `₹${input.budget[0]}–${input.budget[1]}L`;
+
+  const usageMap = {
+    city: "city commuting",
+    highway: "highway driving",
+    mixed: "mixed city and highway use",
+  };
+  const roadMap = {
+    smooth: "smooth roads",
+    mixed: "mixed road conditions",
+    bad: "rough, pothole-heavy roads",
+  };
+
+  const usage = usageMap[input.usage] || "daily use";
+  const roads = roadMap[input.roads] || "Indian roads";
+  const topPriority = input.priorities?.[0];
+
+  const hook = isEV
+    ? `For ${usage} with near-zero running cost, ${car.name}'s ${car.mileage}km certified range covers your daily needs.`
+    : `Tailored for ${usage} on ${roads}, well within your ${budget} budget.`;
+
+  let detail = "";
+  if (topPriority === "safety" && car.safetyRating >= 5) {
+    detail = " Its 5-star NCAP safety directly answers your top priority.";
+  } else if (topPriority === "safety" && car.safetyRating >= 4) {
+    detail = ` A strong ${car.safetyRating}-star NCAP rating for your safety focus.`;
+  } else if (topPriority === "mileage") {
+    if (isEV) {
+      detail = " Zero fuel cost makes it the most economical option for you.";
+    } else if (car.mileage >= 22) {
+      detail = ` ${car.mileage} km/l keeps your running costs among the lowest in the segment.`;
+    } else if (car.mileage >= 18) {
+      detail = ` Solid ${car.mileage} km/l efficiency aligns with your fuel-economy priority.`;
+    }
+  } else if (topPriority === "performance" && car.enginePower >= 120) {
+    detail = ` Its ${car.enginePower} PS gives you confident, effortless power when you need it.`;
+  } else if (topPriority === "features" && car.tags.includes("features")) {
+    detail = " It leads its segment in cabin technology and convenience features.";
+  } else if (topPriority === "comfort" && car.tags.includes("comfort")) {
+    detail = " Ride quality and cabin refinement are precisely where this car excels.";
+  } else if (car.safetyRating >= 5) {
+    detail = " A 5-star safety bonus you'll appreciate on every journey.";
+  }
+
+  return hook + detail;
 };
 
 /* ---------- main entry point ---------- */
@@ -324,6 +382,7 @@ export function recommendCars(input) {
       reasons: buildReasons(item.car, input, item.subscores),
       tradeoffs: buildTradeoffs(item.car, input, item.subscores),
       priceFit: item.subscores.budget >= 0.9 ? "perfect" : item.subscores.budget >= 0.7 ? "good" : "stretch",
+      personalSummary: buildPersonalSummary(item.car, input),
     }));
 
   return top;

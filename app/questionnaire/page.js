@@ -312,7 +312,7 @@ const STEPS = [
   {
     eyebrow: "Step 9 — Last step",
     title: "Ready to see your matches?",
-    subtitle: "We'll score all 25 cars against your inputs and return the three best fits — with trade-offs.",
+    subtitle: "We'll score all 67 cars against your inputs and return the three best fits — with honest trade-offs.",
     canContinue: () => true,
     render: ({ input }) => <Summary input={input} />,
   },
@@ -414,8 +414,8 @@ const cap = (s) => (typeof s === "string" ? s.charAt(0).toUpperCase() + s.slice(
 
 function Thinking() {
   const lines = [
-    "Scanning 25 cars across the Indian market…",
-    "Weighting budget, usage, road conditions, priorities…",
+    "Scanning 67 cars across the Indian market…",
+    "Weighing budget, usage, road conditions, priorities…",
     "Penalising mismatches. Rewarding genuine fit…",
     "Drafting honest trade-offs for your top 3…",
   ];
@@ -435,7 +435,7 @@ function Thinking() {
         </div>
         <div className="eyebrow mb-5">CarSahi is thinking</div>
         <h2 className="display-lg text-[36px] md:text-[48px] text-ink-900 leading-tight">
-          Narrowing 25 cars<br />
+          Narrowing 67 cars<br />
           <span className="italic text-terracotta-500">down to three.</span>
         </h2>
         <p key={i} className="mt-8 text-[15px] text-ink-500 animate-fade-in">
